@@ -224,7 +224,13 @@ func TestProtocol_every_tool_result_matches_its_output_schema(t *testing.T) {
 	list := result(t, sess.request(1, "tools/list", modern(nil)))
 	for i, raw := range list["tools"].([]any) {
 		name := raw.(map[string]any)["name"].(string)
-		r := result(t, sess.request(10+i, "tools/call", modern(map[string]any{"name": name, "arguments": args[name]})))
+		// mcp-go 1.7 rejects "arguments": null, so a tool without arguments
+		// gets an empty object, as real clients send.
+		a := args[name]
+		if a == nil {
+			a = map[string]any{}
+		}
+		r := result(t, sess.request(10+i, "tools/call", modern(map[string]any{"name": name, "arguments": a})))
 		if r["isError"] == true {
 			t.Errorf("%s: %v", name, r["content"])
 			continue
