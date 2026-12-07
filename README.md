@@ -110,6 +110,14 @@ The image listens on `0.0.0.0:8080` inside the container, so it will not start w
 
 Part of the Duplicacy family: [duplicacy-exporter](https://github.com/GeiserX/duplicacy-exporter), [duplicacy-cli-cron](https://github.com/GeiserX/duplicacy-cli-cron), [duplicacy-ha](https://github.com/GeiserX/duplicacy-ha), [duplicacy-container](https://github.com/GeiserX/duplicacy-container).
 
+## Support this project
+
+**Disclosure.** The referrals hub and [CashPilot](https://github.com/GeiserX/CashPilot) include affiliate and referral links: if you sign up through them, the maintainer earns a commission at no extra cost to you.
+
+- See all hosting, cloud storage and referral offers at [geiserx.github.io/referrals](https://geiserx.github.io/referrals/).
+- Run [CashPilot](https://github.com/GeiserX/CashPilot) on idle machines to manage passive-income apps (earnings depend on your country, ISP and hardware).
+- Star the repository on GitHub or support development directly on [GitHub Sponsors](https://github.com/sponsors/geiserx), [Patreon](https://www.patreon.com/geiser) or [Buy Me a Coffee](https://www.buymeacoffee.com/geiser).
+
 ## License
 
 [GPL-3.0-or-later](https://github.com/GeiserX/duplicacy-mcp/blob/main/LICENSE)
