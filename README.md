@@ -112,11 +112,13 @@ Part of the Duplicacy family: [duplicacy-exporter](https://github.com/GeiserX/du
 
 ## Support this project
 
-**Disclosure.** The referrals hub and [CashPilot](https://github.com/GeiserX/CashPilot) include affiliate and referral links: if you sign up through them, the maintainer earns a commission at no extra cost to you.
+Some links below are referral links — using them supports this project at no extra cost to you.
 
-- See all hosting, cloud storage and referral offers at [geiserx.github.io/referrals](https://geiserx.github.io/referrals/).
-- Run [CashPilot](https://github.com/GeiserX/CashPilot) on idle machines to manage passive-income apps (earnings depend on your country, ISP and hardware).
-- Star the repository on GitHub or support development directly on [GitHub Sponsors](https://github.com/sponsors/geiserx), [Patreon](https://www.patreon.com/geiser) or [Buy Me a Coffee](https://www.buymeacoffee.com/geiser).
+- Hosting and storage offers that fit duplicacy-mcp are on the [support page](https://github.com/GeiserX/duplicacy-mcp/blob/main/docs/support.md).
+- More offers: [geiserx.github.io/referrals](https://geiserx.github.io/referrals/).
+- [CashPilot](https://github.com/GeiserX/CashPilot) runs passive-income apps on hardware you already have. What it earns depends on your country, ISP and hardware.
+
+A star on GitHub helps other people find the project. You can also back the work on [GitHub Sponsors](https://github.com/sponsors/geiserx) or [Buy Me a Coffee](https://www.buymeacoffee.com/geiser).
 
 ## License
 
