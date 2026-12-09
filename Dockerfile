@@ -5,7 +5,7 @@
 # requests, so a bad bump here goes red before merge rather than during a
 # release. go1.27.3 and later reject the compromised eMudhra (emSign)
 # intermediates; go1.27.4 fixes the net/http crash GO-2026-6859.
-FROM golang:1.27.4@sha256:08bcb99a38f85a265f9a93d1d3323e2440eec333380f3ea26ee0dec9264bb41c AS builder
+FROM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS builder
 ARG VERSION=dev
 ARG COMMIT=none
 ARG DATE=unknown
