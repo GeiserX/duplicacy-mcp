@@ -123,7 +123,7 @@ func TestAllTools_have_title_annotations_and_output_schema(t *testing.T) {
 			}
 		}
 	}
-	want := "get_backup_history,get_backup_overview,get_backup_status,get_prune_status,get_storage_usage,list_snapshots"
+	want := "get_backup_history,get_backup_overview,get_backup_progress,get_backup_status,get_prune_status,get_storage_usage,list_snapshots"
 	if got := strings.Join(names, ","); got != want {
 		t.Errorf("tools = %s, want %s (sorted)", got, want)
 	}
@@ -185,9 +185,37 @@ func TestPruneStatus_filter_and_unknown_target(t *testing.T) {
 	if got.Count != 1 || got.Prunes[0].StorageTarget != "b2" || got.Prunes[0].LastSuccess == "" {
 		t.Errorf("result = %+v", got)
 	}
+	got = structured[PruneList](t, call(t, NewPruneStatus, sampleMetrics, map[string]any{"machine": "nas"}))
+	if got.Count != 2 {
+		t.Errorf("machine filter result = %+v", got)
+	}
 	res := call(t, NewPruneStatus, sampleMetrics, map[string]any{"storage_target": "nope"})
 	if !res.IsError || !strings.Contains(extractText(t, res), "b2, s3") {
 		t.Errorf("want an error listing b2, s3; got %q", extractText(t, res))
+	}
+	res = call(t, NewPruneStatus, sampleMetrics, map[string]any{"machine": "nope"})
+	if !res.IsError || !strings.Contains(extractText(t, res), "nas") {
+		t.Errorf("want an error listing nas; got %q", extractText(t, res))
+	}
+}
+
+func TestBackupProgress_running_only_and_filter(t *testing.T) {
+	body := sampleMetrics + `duplicacy_backup_speed_bytes_per_second{snapshot_id="photos",storage_target="b2",machine="nas"} 5242880
+duplicacy_backup_progress_ratio{snapshot_id="photos",storage_target="b2",machine="nas"} 0.75
+duplicacy_backup_chunks_uploaded{snapshot_id="photos",storage_target="b2",machine="nas"} 300
+duplicacy_backup_chunks_skipped{snapshot_id="photos",storage_target="b2",machine="nas"} 100
+`
+	all := structured[ProgressList](t, call(t, NewBackupProgress, body, nil))
+	if all.Count != 2 {
+		t.Fatalf("all progress = %+v, want 2", all)
+	}
+	running := structured[ProgressList](t, call(t, NewBackupProgress, body, map[string]any{"running_only": true}))
+	if running.Count != 1 || running.Backups[0].SnapshotID != "photos" || running.Backups[0].ProgressPercent != 75 {
+		t.Errorf("running progress = %+v", running)
+	}
+	res := call(t, NewBackupProgress, body, map[string]any{"snapshot_id": "nope"})
+	if !res.IsError || !strings.Contains(extractText(t, res), "docs, photos") {
+		t.Errorf("want an error listing docs, photos; got %q", extractText(t, res))
 	}
 }
 

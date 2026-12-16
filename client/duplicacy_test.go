@@ -61,6 +61,22 @@ func TestParseLabels(t *testing.T) {
 				"snapshot_id": "",
 			},
 		},
+		{
+			name:  "escaped newline is stripped rather than turned into literal n",
+			input: `snapshot_id="line1\nline2",machine="a\\b"`,
+			expect: map[string]string{
+				"snapshot_id": "line1line2",
+				"machine":     `a\b`,
+			},
+		},
+		{
+			name:  "whitespace around equals and commas",
+			input: ` snapshot_id = "photos" , storage_target = "b2" `,
+			expect: map[string]string{
+				"snapshot_id":    "photos",
+				"storage_target": "b2",
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -146,6 +162,19 @@ func TestParseMetricLine(t *testing.T) {
 			wantValue:  99,
 			wantLabels: map[string]string{"path": "/a}b", "id": "x"},
 			wantOK:     true,
+		},
+		{
+			name:       "whitespace before opening brace",
+			line:       `metric {id="x"} 7`,
+			wantName:   "metric",
+			wantValue:  7,
+			wantLabels: map[string]string{"id": "x"},
+			wantOK:     true,
+		},
+		{
+			name:   "malformed - empty metric name before brace",
+			line:   `{id="x"} 7`,
+			wantOK: false,
 		},
 	}
 

@@ -25,7 +25,8 @@ const (
 
 const instructions = `Duplicacy MCP reads the metrics of a duplicacy-exporter and answers questions about Duplicacy backups. Every tool only reads; nothing here can start, stop or change a backup.
 
-- To check whether backups are healthy, call get_backup_overview first. It gives every backup a verdict (ok, running, stale, never, failed) with a reason.
+- To check whether backups are healthy, call get_backup_overview first. It gives every backup a verdict (ok, running, partial, stale, never, failed) with a reason. A partial verdict means Duplicacy exited 0 but skipped files or directories due to access errors.
+- Call get_backup_progress to check live transfer speed, completion percentage, and uploaded/skipped chunk counts for running backups.
 - Call list_snapshots to get valid snapshot_id, storage_target and machine values before filtering other tools by them.
 - One snapshot can be backed up to several storage targets and from several machines; each combination is its own row.
 - exit_code 0 means the last run succeeded and null means the exporter has not reported one. Timestamps are RFC 3339 in UTC, durations are seconds and sizes are bytes.

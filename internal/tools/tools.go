@@ -25,6 +25,7 @@ type Constructor func(*client.Client) (mcp.Tool, server.ToolHandlerFunc)
 var All = []Constructor{
 	NewBackupHistory,  // get_backup_history
 	NewBackupOverview, // get_backup_overview
+	NewBackupProgress, // get_backup_progress
 	NewBackupStatus,   // get_backup_status
 	NewPruneStatus,    // get_prune_status
 	NewStorageUsage,   // get_storage_usage
@@ -173,6 +174,37 @@ func NewListSnapshots(c *client.Client) (mcp.Tool, server.ToolHandlerFunc) {
 	return tool, handler
 }
 
+// ProgressList is the result of get_backup_progress.
+type ProgressList struct {
+	Backups []client.BackupProgress `json:"backups"`
+	Count   int                     `json:"count"`
+}
+
+// NewBackupProgress builds get_backup_progress.
+func NewBackupProgress(c *client.Client) (mcp.Tool, server.ToolHandlerFunc) {
+	tool := readOnlyTool("get_backup_progress", "Backup progress",
+		"Live upload progress of Duplicacy backups: running, speed_bytes_per_second, progress_ratio (0 to 1), "+
+			"progress_percent (0 to 100), chunks_uploaded and chunks_skipped. Set running_only to true to see only "+
+			"currently active backups. Optional snapshot_id, storage_target and machine filters narrow the result.",
+		snapshotIDArg(false),
+		storageTargetArg(),
+		machineArg(),
+		mcp.WithBoolean("running_only",
+			mcp.Description("When true, return only backups currently in progress. Default false."),
+			mcp.DefaultBool(false),
+		),
+		mcp.WithOutputSchema[ProgressList](),
+	)
+	handler := func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		rows, err := c.GetBackupProgress(ctx, filterFrom(req), req.GetBool("running_only", false))
+		if err != nil {
+			return errorResult(err), nil
+		}
+		return mcp.NewToolResultStructuredOnly(ProgressList{Backups: rows, Count: len(rows)}), nil
+	}
+	return tool, handler
+}
+
 // PruneList is the result of get_prune_status.
 type PruneList struct {
 	Prunes []client.PruneStatus `json:"prunes"`
@@ -183,12 +215,16 @@ type PruneList struct {
 func NewPruneStatus(c *client.Client) (mcp.Tool, server.ToolHandlerFunc) {
 	tool := readOnlyTool("get_prune_status", "Prune status",
 		"Whether a prune is running and when the last one succeeded (RFC 3339, UTC), per storage target and machine. "+
-			"An unknown storage_target is an error that lists the known ones.",
+			"An unknown storage_target or machine is an error that lists the known ones.",
 		storageTargetArg(),
+		machineArg(),
 		mcp.WithOutputSchema[PruneList](),
 	)
 	handler := func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		rows, err := c.GetPruneStatus(ctx, req.GetString("storage_target", ""))
+		rows, err := c.GetPruneStatusFiltered(ctx, client.Filter{
+			StorageTarget: req.GetString("storage_target", ""),
+			Machine:       req.GetString("machine", ""),
+		})
 		if err != nil {
 			return errorResult(err), nil
 		}
@@ -224,9 +260,10 @@ var Now = time.Now
 func NewBackupOverview(c *client.Client) (mcp.Tool, server.ToolHandlerFunc) {
 	tool := readOnlyTool("get_backup_overview", "Backup health overview",
 		"Health of every backup in one call. Each snapshot, storage target and machine gets a verdict: ok, running, "+
-			"stale (last success older than max_age_hours), never (no successful run) or failed (last exit code not 0), "+
-			"with a reason and the age of the last success. status is ok, attention or no_data. Use this to answer "+
-			"\"are my backups OK?\"; use get_backup_status for the details of one snapshot.",
+			"partial (exited 0 but skipped files or directories due to access errors), stale (last success older than "+
+			"max_age_hours), never (no successful run) or failed (last exit code not 0), with a reason and the age of "+
+			"the last success. status is ok, attention or no_data. Use this to answer \"are my backups OK?\"; use "+
+			"get_backup_status for the details of one snapshot or get_backup_progress for live transfer progress.",
 		mcp.WithInteger("max_age_hours",
 			mcp.Description("A backup whose last success is older than this many hours is stale. Default 26, which suits daily backups."),
 			mcp.DefaultNumber(26),
