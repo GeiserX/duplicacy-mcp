@@ -18,7 +18,7 @@
 ## Features
 
 - Reads the metrics of [duplicacy-exporter](https://github.com/GeiserX/duplicacy-exporter) and serves them over MCP.
-- One call answers "are my backups OK?": `get_backup_overview` gives every backup a verdict (ok, running, stale, never, failed) with a reason.
+- One call answers "are my backups OK?": `get_backup_overview` gives every backup a verdict (ok, running, partial, stale, never, failed) with a reason.
 - Speaks MCP 2026-07-28 (`server/discover`, stateless requests) and every earlier revision down to 2024-11-05 (the `initialize` handshake) from the same binary, over stdio and Streamable HTTP. Clients that still use the old handshake keep working.
 - Read-only by design: every tool and resource only reads the exporter, so there is no read-only flag to set. Every tool carries `readOnlyHint`, a title, an output schema and structured results.
 - HTTP listens on `127.0.0.1:8080` by default. On any other address it refuses to start without a bearer token, rejects cross-origin browser requests and caps request bodies.
@@ -29,10 +29,11 @@
 | Tool | What it answers |
 |------|-----------------|
 | `get_backup_overview` | Health of every backup in one call: verdict, reason, age of the last success. `max_age_hours` (default 26) sets when a backup is stale. |
+| `get_backup_progress` | Live upload speed, completion percentage and chunk counts for backups (optional `running_only` filter). |
 | `list_snapshots` | Every snapshot ID, storage target and machine, for use as filter values. |
 | `get_backup_status` | State and last-run details of one snapshot, per storage target and machine. |
 | `get_backup_history` | The last completed run of one snapshot. The exporter keeps only the last run. |
-| `get_prune_status` | Whether a prune is running and when the last one succeeded, per storage target. |
+| `get_prune_status` | Whether a prune is running and when the last one succeeded, per storage target and machine. |
 | `get_storage_usage` | Storage size and chunks, and revisions per snapshot, from the exporter's storage poller. |
 
 Resources: `duplicacy://status`, `duplicacy://progress` and `duplicacy://health`. Parameters and output fields are on [Usage](https://github.com/GeiserX/duplicacy-mcp/blob/main/docs/usage.md).

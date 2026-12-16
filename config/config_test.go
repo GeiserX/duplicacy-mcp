@@ -14,7 +14,7 @@ func TestLoadDuplicacyConfig_Defaults(t *testing.T) {
 }
 
 func TestLoadDuplicacyConfig_EnvOverride(t *testing.T) {
-	t.Setenv("DUPLICACY_EXPORTER_URL", "http://myhost:1234")
+	t.Setenv("DUPLICACY_EXPORTER_URL", "  http://myhost:1234  ")
 	cfg := LoadDuplicacyConfig()
 	if cfg.ExporterURL != "http://myhost:1234" {
 		t.Errorf("ExporterURL: got %q, want %q", cfg.ExporterURL, "http://myhost:1234")

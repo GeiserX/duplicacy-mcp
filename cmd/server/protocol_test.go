@@ -167,8 +167,8 @@ func TestProtocol_modern_tools_list_is_cacheable(t *testing.T) {
 	if r["ttlMs"] != float64(listCacheTTLMs) || r["cacheScope"] != "public" {
 		t.Errorf("ttlMs = %v cacheScope = %v, want %d public", r["ttlMs"], r["cacheScope"], listCacheTTLMs)
 	}
-	if n := len(r["tools"].([]any)); n != 6 {
-		t.Errorf("tools = %d, want 6", n)
+	if n := len(r["tools"].([]any)); n != 7 {
+		t.Errorf("tools = %d, want 7", n)
 	}
 }
 
@@ -203,8 +203,8 @@ func TestProtocol_legacy_initialize_still_works(t *testing.T) {
 			}
 			sess.send(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
 			list := result(t, sess.request(2, "tools/list", nil))
-			if n := len(list["tools"].([]any)); n != 6 {
-				t.Errorf("tools = %d, want 6", n)
+			if n := len(list["tools"].([]any)); n != 7 {
+				t.Errorf("tools = %d, want 7", n)
 			}
 			if _, ok := list["resultType"]; ok {
 				t.Error("a legacy tools/list result should not carry resultType")

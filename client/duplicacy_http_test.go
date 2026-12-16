@@ -285,6 +285,23 @@ func TestCheckHealth_unreachable(t *testing.T) {
 	}
 }
 
+type failTransport struct{ calls int }
+
+func (f *failTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	f.calls++
+	return nil, context.DeadlineExceeded
+}
+
+func TestCheckHealth_fails_fast_on_transport_error(t *testing.T) {
+	ft := &failTransport{}
+	c := New("http://exporter.invalid:9750")
+	c.hc = &http.Client{Transport: ft}
+	got := c.CheckHealth(context.Background())
+	if got.Status != "unreachable" || ft.calls != 1 {
+		t.Errorf("status = %s calls = %d, want unreachable and 1 call", got.Status, ft.calls)
+	}
+}
+
 // --- GetStatus ---
 
 func TestGetStatus_has_no_phantom_rows(t *testing.T) {
@@ -358,12 +375,22 @@ func TestGetStatus_missing_exit_code_is_null_not_success(t *testing.T) {
 	}
 }
 
-func TestGetStatus_includes_size_metrics(t *testing.T) {
-	rows, _ := newClient(t, `duplicacy_backup_last_files_size_bytes{snapshot_id="x",storage_target="b2",machine="nas"} 123
+func TestGetStatus_includes_size_and_skipped_metrics(t *testing.T) {
+	body := `duplicacy_backup_last_files_size_bytes{snapshot_id="x",storage_target="b2",machine="nas"} 123
 duplicacy_backup_last_chunks_size_bytes{snapshot_id="x",storage_target="b2",machine="nas"} 45
-`).GetStatus(context.Background())
-	if len(rows) != 1 || rows[0].LastFilesSize != 123 || rows[0].LastChunksSize != 45 {
+duplicacy_backup_last_files_skipped{snapshot_id="x",storage_target="b2",machine="nas"} 12
+duplicacy_backup_last_directories_skipped{snapshot_id="x",storage_target="b2",machine="nas"} 2
+`
+	c := newClient(t, body)
+	rows, _ := c.GetStatus(context.Background())
+	if len(rows) != 1 || rows[0].LastFilesSize != 123 || rows[0].LastChunksSize != 45 ||
+		rows[0].LastFilesSkipped != 12 || rows[0].LastDirectoriesSkipped != 2 {
 		t.Errorf("rows = %+v", rows)
+	}
+	hist, err := c.GetSnapshotHistory(context.Background(), Filter{SnapshotID: "x"})
+	if err != nil || len(hist) != 1 || hist[0].LastFilesSize != 123 || hist[0].LastChunksSize != 45 ||
+		hist[0].LastFilesSkipped != 12 || hist[0].LastDirectoriesSkipped != 2 {
+		t.Errorf("history = %+v, err = %v", hist, err)
 	}
 }
 
@@ -444,7 +471,8 @@ func TestGetSnapshotHistory_not_found(t *testing.T) {
 // --- GetProgress ---
 
 func TestGetProgress(t *testing.T) {
-	rows, err := newClient(t, sampleMetrics).GetProgress(context.Background())
+	c := newClient(t, sampleMetrics)
+	rows, err := c.GetProgress(context.Background())
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("rows = %+v, err = %v", rows, err)
 	}
@@ -452,6 +480,17 @@ func TestGetProgress(t *testing.T) {
 	if p.SnapshotID != "photos" || !p.Running || p.ProgressRatio != 0.75 || p.ProgressPercent != 75 ||
 		p.SpeedBPS != 5242880 || p.ChunksUploaded != 300 || p.ChunksSkipped != 100 {
 		t.Errorf("photos progress = %+v", p)
+	}
+
+	running, err := c.GetBackupProgress(context.Background(), Filter{}, true)
+	if err != nil || len(running) != 1 || running[0].SnapshotID != "photos" {
+		t.Errorf("runningOnly = %+v, err = %v", running, err)
+	}
+
+	_, err = c.GetBackupProgress(context.Background(), Filter{SnapshotID: "nope"}, false)
+	var nf *NotFoundError
+	if !errors.As(err, &nf) || nf.Field != "snapshot_id" {
+		t.Errorf("err = %v, want NotFoundError for snapshot_id", err)
 	}
 }
 
@@ -502,6 +541,21 @@ func TestGetPruneStatus_unknown_target_lists_known(t *testing.T) {
 	var nf *NotFoundError
 	if !errors.As(err, &nf) || strings.Join(nf.Known, ",") != "b2,s3" {
 		t.Fatalf("err = %v, want NotFoundError listing b2,s3", err)
+	}
+}
+
+func TestGetPruneStatusFiltered_by_machine(t *testing.T) {
+	body := sampleMetrics + `duplicacy_prune_running{storage_target="b2",machine="laptop"} 1
+`
+	c := newClient(t, body)
+	rows, err := c.GetPruneStatusFiltered(context.Background(), Filter{Machine: "laptop"})
+	if err != nil || len(rows) != 1 || rows[0].Machine != "laptop" || !rows[0].Running {
+		t.Fatalf("rows = %+v, err = %v", rows, err)
+	}
+	_, err = c.GetPruneStatusFiltered(context.Background(), Filter{Machine: "nope"})
+	var nf *NotFoundError
+	if !errors.As(err, &nf) || nf.Field != "machine" || strings.Join(nf.Known, ",") != "laptop,nas" {
+		t.Fatalf("err = %v, want NotFoundError listing laptop,nas", err)
 	}
 }
 
@@ -616,6 +670,49 @@ func TestGetOverview_filter_not_found(t *testing.T) {
 	var nf *NotFoundError
 	if !errors.As(err, &nf) || nf.Field != "machine" {
 		t.Fatalf("err = %v, want NotFoundError for machine", err)
+	}
+}
+
+func TestGetOverview_partial_verdict_and_exporter_info(t *testing.T) {
+	now := time.Unix(1700000000, 0).Add(time.Hour)
+	body := `duplicacy_exporter_info{mode="log_tail",version="0.7.0"} 1
+duplicacy_backup_running{snapshot_id="appdata",storage_target="b2",machine="nas"} 0
+duplicacy_backup_last_exit_code{snapshot_id="appdata",storage_target="b2",machine="nas"} 0
+duplicacy_backup_last_success_timestamp_seconds{snapshot_id="appdata",storage_target="b2",machine="nas"} 1700000000
+duplicacy_backup_last_files_skipped{snapshot_id="appdata",storage_target="b2",machine="nas"} 238
+duplicacy_backup_last_directories_skipped{snapshot_id="appdata",storage_target="b2",machine="nas"} 1
+`
+	ov, err := newClient(t, body).GetOverview(context.Background(), OverviewOptions{Now: now})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if ov.Status != "attention" || ov.Counts.Partial != 1 || ov.Counts.OK != 0 {
+		t.Fatalf("status = %s counts = %+v, want attention with 1 partial", ov.Status, ov.Counts)
+	}
+	if !strings.Contains(ov.Summary, "1 partial") {
+		t.Errorf("summary = %q, want mention of 1 partial", ov.Summary)
+	}
+	row := ov.Backups[0]
+	if row.Verdict != VerdictPartial || row.LastFilesSkipped != 238 || row.LastDirectoriesSkipped != 1 {
+		t.Errorf("row = %+v", row)
+	}
+	if !strings.Contains(row.Reason, "1 directory and 238 files") {
+		t.Errorf("reason = %q, want 1 directory and 238 files", row.Reason)
+	}
+	if ov.Exporter.Version != "0.7.0" || ov.Exporter.Mode != "log_tail" {
+		t.Errorf("exporter = %+v, want version=0.7.0 mode=log_tail", ov.Exporter)
+	}
+}
+
+func TestGetOverview_unlabelled_backups_diagnostic(t *testing.T) {
+	body := `duplicacy_exporter_backups_seen_total 3
+`
+	ov, err := newClient(t, body).GetOverview(context.Background(), OverviewOptions{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if ov.Status != "no_data" || !strings.Contains(ov.Summary, "SNAPSHOT_ID") {
+		t.Errorf("overview = %+v, want no_data with SNAPSHOT_ID diagnostic", ov)
 	}
 }
 

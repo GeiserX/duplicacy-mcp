@@ -34,7 +34,7 @@ func LoadDuplicacyConfig() DuplicacyConfig {
 		transport = "stdio"
 	}
 	return DuplicacyConfig{
-		ExporterURL: getEnv("DUPLICACY_EXPORTER_URL", "http://localhost:9750"),
+		ExporterURL: strings.TrimSpace(getEnv("DUPLICACY_EXPORTER_URL", "http://localhost:9750")),
 		Transport:   transport,
 	}
 }

@@ -146,11 +146,11 @@ func (c *Client) CheckHealth(ctx context.Context) HealthReport {
 	for _, path := range []string{"/health", "/healthz"} {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
 		if err != nil {
-			continue
+			return HealthReport{Status: "unreachable", Error: classify("build request", err).Error()}
 		}
 		resp, err := c.hc.Do(req)
 		if err != nil {
-			continue
+			return HealthReport{Status: "unreachable", Error: classify("health probe", err).Error()}
 		}
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, maxHealthBodyBytes))
 		resp.Body.Close()
@@ -234,7 +234,10 @@ func parseMetricLine(line string) (string, MetricSample, bool) {
 	var rest string
 
 	if idx := strings.IndexByte(line, '{'); idx >= 0 {
-		name = line[:idx]
+		name = strings.TrimSpace(line[:idx])
+		if name == "" {
+			return "", MetricSample{}, false
+		}
 		endIdx := findClosingBrace(line[idx:])
 		if endIdx < 0 {
 			return "", MetricSample{}, false
@@ -307,17 +310,27 @@ func parseLabels(s string) map[string]string {
 		key := strings.TrimSpace(s[i : i+eqIdx])
 		i += eqIdx + 1
 
+		// Skip optional whitespace before opening quote
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+
 		// Skip opening quote
 		if i >= len(s) || s[i] != '"' {
 			break
 		}
 		i++
 
-		// Find closing quote (handle escaped quotes)
+		// Find closing quote (handle Prometheus escape sequences: \\, \", \n)
 		var val strings.Builder
 		for i < len(s) {
 			if s[i] == '\\' && i+1 < len(s) {
-				val.WriteByte(s[i+1])
+				switch s[i+1] {
+				case 'n':
+					val.WriteByte('\n')
+				default:
+					val.WriteByte(s[i+1])
+				}
 				i += 2
 				continue
 			}
@@ -329,9 +342,14 @@ func parseLabels(s string) map[string]string {
 			i++
 		}
 
-		labels[key] = sanitizeText(val.String(), maxLabelRunes)
+		if key != "" {
+			labels[key] = sanitizeText(val.String(), maxLabelRunes)
+		}
 
-		// Skip comma separator
+		// Skip optional whitespace and comma separator
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
 		if i < len(s) && s[i] == ',' {
 			i++
 		}
