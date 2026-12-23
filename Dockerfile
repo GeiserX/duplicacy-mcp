@@ -6,7 +6,7 @@
 # release. go1.27.3 and later reject the compromised eMudhra (emSign)
 # intermediates; go1.27.4 fixes the net/http crash GO-2026-6859;
 # go1.27.5 fixes GO-2026-7038, GO-2026-7049, GO-2026-7051 and GO-2026-7052.
-FROM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS builder
+FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS builder
 ARG VERSION=dev
 ARG COMMIT=none
 ARG DATE=unknown
